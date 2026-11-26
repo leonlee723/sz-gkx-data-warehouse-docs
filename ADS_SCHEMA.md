@@ -2,7 +2,7 @@
 
 ## 1. 主体名称与边界
 
-**Schema version：9.29.0。** 本文件是下游 Doris ADS 逻辑结构与业务命名的唯一真实来源；
+**Schema version：9.31.0。** 本文件是下游 Doris ADS 逻辑结构与业务命名的唯一真实来源；
 可执行物理 DDL 包括 `sql/doris/` 下的 Talent、Institution 基线文件及版本化
 `ads_schema_*` 迁移文件；新增公共学科维表的 DDL 为
 [`sql/doris/ads_schema_1_7_0_publication_profiles.sql`](sql/doris/ads_schema_1_7_0_publication_profiles.sql)；
@@ -5552,6 +5552,11 @@ v1.4实际发布19,430条评估：`DISRUPTIVE_CANDIDATE` 92条、`NOT_FLAGGED` 3
 | 边界 | `interpretation_note` | `STRING` | 页面必须展示的解释边界 |
 | 模型详情 | `detail_content` | `STRING` | 智谱仅基于固定评分、代表论文与代表专利生成的中文详细内容 |
 | 模型详情 | `impact_assessment` | `STRING` | 智谱生成的潜在科研影响、技术转化影响与不确定性评估 |
+| 应用场景 | `application_scenario_zh` | `STRING` | DeepSeek基于固定证据生成的单段中文短语，4至50个字符 |
+| 场景审计 | `application_scenario_generation_provider`、`application_scenario_generation_model` | `VARCHAR` | 应用场景生成Provider与实际模型 |
+| 场景审计 | `application_scenario_prompt_version`、`application_scenario_input_hash` | `VARCHAR` | 固定Prompt版本与逐条输入SHA-256 |
+| 场景审计 | `application_scenario_review_status` | `VARCHAR(64)` | 首版固定`MODEL_GENERATED_NOT_HUMAN_VERIFIED` |
+| 场景审计 | `application_scenario_generated_at` | `DATETIME(3)` | 应用场景生成时间UTC |
 | 模型审计 | `detail_generation_method` | `VARCHAR(64)` | 固定为证据约束摘要方法 |
 | 模型审计 | `detail_model_version`、`detail_prompt_version` | `VARCHAR` | 模型与Prompt版本 |
 | 模型审计 | `detail_review_status` | `VARCHAR(32)` | 首版固定`PENDING_REVIEW`，不得冒充专家确认结论 |
@@ -7968,8 +7973,10 @@ Technology/证据），逻辑Key重复、论文规则违反、人才门槛违反
 
 本组表仅将2025年`ads_research_resource_shortage_yearly`中同时满足
 `assessment_status='ASSESSED'`、`is_critical_shortage=true`和`target_value>0`的记录认定为首版
-“真实可行动关键短板”。零观测记录、不可评估记录和普通短板不生成建议。首版不生成管理机制改进建议，
-也不调用大模型；方案、优先级和预期效果均由`resource_optimization_rule_v1`确定性产生。
+“真实可行动关键短板”。零观测记录、不可评估记录和普通短板不生成建议。6.28.0首版不生成管理机制
+改进建议，也不调用大模型；原有方案、优先级和预期效果仍由`resource_optimization_rule_v1`确定性产生。
+9.31.0在不修改DWD和原有建议口径的前提下，为每条既有建议增加一项DeepSeek管理机制枚举选择及其固定
+方案文本。该补充数据是未经人工核验的模拟内容，不得解释为真实机构诊断或管理事实。
 
 同一`target_type + target_id + statistics_year + subfield_id`的多项短板合并为一条建议，避免论文、引用、
 人才和资金分别生成重复方案。2025年7,952条来源短板聚合为4,625条建议；每条建议可通过证据表回溯
@@ -8004,10 +8011,32 @@ priority_score < 60 => LOW
 优先级是规划排序，不是因果效果评分。
 
 `recommendation_category`当前为`COMPREHENSIVE_CAPACITY`、`RESOURCE_INPUT`、`OUTPUT_IMPACT`、
-`TALENT`、`FUNDING`、`OUTPUT`、`IMPACT`或`MULTI_RESOURCE`，不含管理机制类别。
+`TALENT`、`FUNDING`、`OUTPUT`、`IMPACT`或`MULTI_RESOURCE`，仍表示原有资源优化分类。
 `implementation_plan`保存可展开的具体方案；
 `expected_effect`统一表述为1—3年规划目标，首阶段把相关差距率降至50%以内，必须用后续同口径数据验证，
 不得解释为已保证的因果效果。
+
+管理机制补充字段为：
+
+| 字段 | 类型 | 语义 |
+|---|---|---|
+| `management_mechanism_code` | `VARCHAR(64)` | DeepSeek从固定枚举中为每条建议选择的一项机制 |
+| `management_mechanism_improvement_plan` | `STRING` | 由枚举确定性映射的模拟改进方案，不采用模型自由文本 |
+| `management_mechanism_generation_provider/model` | `VARCHAR` | 固定Provider及实际模型 |
+| `management_mechanism_prompt_version/input_hash` | `VARCHAR` | 固定Prompt版本和逐条输入SHA-256 |
+| `management_mechanism_review_status` | `VARCHAR(64)` | 固定`MODEL_GENERATED_NOT_HUMAN_VERIFIED` |
+| `management_mechanism_generated_at` | `DATETIME(3)` | 模型选择生成时间UTC |
+
+`management_mechanism_code`只允许
+`CROSS_UNIT_COORDINATION`、`TALENT_EVALUATION_INCENTIVE`、
+`FUNDING_PORTFOLIO_GOVERNANCE`、`PROJECT_PIPELINE_REVIEW`、
+`SHARED_PLATFORM_OPEN_ACCESS`、`EXTERNAL_COLLABORATION_GOVERNANCE`或
+`PERFORMANCE_MONITORING_ADJUSTMENT`。DeepSeek只做枚举分类；展示文本由代码中的版本化固定映射产生，
+不得把自由生成文本直接写入ADS。执行入口为：
+
+```bash
+./scripts/publish_resource_optimization_management_v1.sh
+```
 
 ### 47.2 `ads_resource_optimization_recommendation_evidence`
 

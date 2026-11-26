@@ -6,6 +6,24 @@
 - MINOR：向后兼容地新增表、字段或指标。
 - PATCH：不改变接口的说明、约束或索引修正。
 
+## 9.31.0 — 2026-11-26
+
+- `ads_resource_optimization_recommendation`向后兼容新增管理机制枚举、改进方案及模型血缘字段；不修改
+  DWD、既有资源短板证据、优先级或原有实施方案。
+- 使用`.env`中的DeepSeek配置，为4,625条既有建议各选择一个固定管理机制枚举；模型不生成自由方案文本，
+  改进方案由枚举确定性映射，生成支持逐输入Hash缓存、失败恢复和Doris Unique Key部分更新。
+- 结果固定标记`MODEL_GENERATED_NOT_HUMAN_VERIFIED`，属于满足展示需求的模拟填充，不代表真实机构诊断、
+  专家意见或已验证管理效果。
+
+## 9.30.0 — 2026-11-18
+
+- `ads_technology_disruption_assessment`新增`application_scenario_zh`，为当前92条
+  `DISRUPTIVE_CANDIDATE`分别保存一段DeepSeek生成的中文应用场景短语。
+- 短语必须包含中文字符、长度4至50个字符、无换行且不以句号、问号、感叹号或分号结尾；
+  不得将模型推演表述为已部署产品或已验证市场事实。
+- 同步新增Provider、Model、Prompt、输入Hash、审核状态与生成时间字段；原有详情和影响评估
+  保持不变，新DWD发布与旧Snapshot分离。
+
 ## 9.29.0 — 2026-11-16
 
 - 新增`ads_technology_keyword`逐元素搜索投影，以`technology_node_id, keyword_order`为逻辑Key，保持
